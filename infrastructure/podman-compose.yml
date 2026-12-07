@@ -1,0 +1,44 @@
+# Podman Compose configuration (free, open-source alternative to Docker Desktop)
+# Run with: podman compose -f infrastructure/podman-compose.yml up -d
+version: "3.9"
+services:
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    environment:
+      POSTGRES_DB: complianceradar
+      POSTGRES_USER: complianceradar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_in_prod}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  valkey:
+    image: docker.io/valkey/valkey:8-alpine
+    ports:
+      - "6379:6379"
+
+  backend:
+    build:
+      context: ../backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://complianceradar:${POSTGRES_PASSWORD:-change_me_in_prod}@postgres:5432/complianceradar
+      VALKEY_URL: redis://valkey:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+      - valkey
+
+  frontend:
+    build:
+      context: ../frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  pg_data:
